@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Podkova } from "next/font/google";
-import { TodayCard } from "./today-card";
+import { TodayCard } from "./components/today-card";
 
 const podkova = Podkova({
     subsets: ["cyrillic", "latin"],
@@ -17,7 +17,7 @@ export default function Home() {
                     Какой сегодня праздник?
                 </h1>
                 <p className="mt-3 text-neutral-500">
-                    Выбирайте любой день — и узнаете, что за праздник прячется в календаре.
+                    Выбирайте любой день - и узнаете, что за праздник прячется в календаре.
                 </p>
                 <TodayCard />
                 <p className="mt-8 text-neutral-500">

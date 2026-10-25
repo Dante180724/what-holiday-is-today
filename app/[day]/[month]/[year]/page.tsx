@@ -16,7 +16,7 @@ const podkova = Podkova({
 // Страница роута: каркас отдаёт сразу, распаковку params (runtime-данные) держит в слоте под Suspense
 export default function HolidayPage({params}:PageProps<'/[day]/[month]/[year]'>){
     return (
-        <main className="px-4 pb-16 pt-10">
+        <main className="flex flex-1 flex-col items-center justify-center px-4 pt-10 pb-16">
             <Suspense fallback={<p>Загружаем праздники...</p>}>
                 {params.then(({ day, month, year }) => (
                     <HolidayView day={day} month={month} year={year} />
@@ -74,7 +74,7 @@ function HolidayView({ day, month, year }: { day: string; month: string; year: s
     const next = shiftDay(date, 1);
    
     return (
-        <article className={`mx-auto mt-10 w-full max-w-xl rounded-2xl border border-neutral-200 bg-white p-8 text-center shadow-lg shadow-neutral-200/70 ${podkova.className}`}>
+        <article className={`w-full max-w-xl rounded-2xl border border-neutral-200 bg-white p-8 text-center shadow-lg shadow-neutral-200/70 ${podkova.className}`}>
             <p className="text-sm font-semibold uppercase tracking-widest text-neutral-500">Праздники</p>
             <h1 className="mt-1 text-4xl font-bold text-neutral-800 sm:text-5xl">
                 {date.getDate()} {MONTHS[date.getMonth()].genitive} {date.getFullYear()}

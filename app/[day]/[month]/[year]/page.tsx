@@ -1,15 +1,22 @@
 
 import { Suspense } from "react"
+import Link from "next/link"
+import { Podkova } from "next/font/google"
 import { notFound } from "next/navigation"; 
 import { MONTHS, isValidDay, normalizeDate, shiftDay } from "../../../../lib/dates"; 
-import holidays from "../../../../data/holidays.json"; 
+import holidaysJson from "../../../../data/holidays.json"; 
+import { AUTO_HOLIDAYS } from "../../../../data/AutoHolidays";
 
+const holidays: Record<string, {name: string, egg?: boolean}> = holidaysJson
 
+const podkova = Podkova({
+    subsets: ["cyrillic", "latin"],
+});
 
 // Страница роута: каркас отдаёт сразу, распаковку params (runtime-данные) держит в слоте под Suspense
 export default function HolidayPage({params}:PageProps<'/[day]/[month]/[year]'>){
     return (
-        <main>
+        <main className="px-4 pb-16 pt-10">
             <Suspense fallback={<p>Загружаем праздники...</p>}>
                 {params.then(({ day, month, year }) => (
                     <HolidayView day={day} month={month} year={year} />
@@ -47,7 +54,12 @@ function parseRouteDate(day: string, month: string, year: string): Date | null {
     return new Date(yearNum, monthIndex, dayNum);
 }
 
-// Рабочая лошадка рендера: невалидная дата → notFound (404); валидная → карточка праздника (пока заглушка)
+// Собирает href для Link из даты: /29/октября/2026/ — месяц в родительном падеже, как ждёт роут
+function holidayHref(date: Date): string {
+    return `/${date.getDate()}/${MONTHS[date.getMonth()].genitive}/${date.getFullYear()}`;
+}
+
+// Рабочая лошадка рендера: невалидная дата → notFound (404); валидная → карточка + навигация вчера/завтра
 function HolidayView({ day, month, year }: { day: string; month: string; year: string }) {
     const date = parseRouteDate(day, month, year);
     if (!date) notFound();
@@ -56,7 +68,29 @@ function HolidayView({ day, month, year }: { day: string; month: string; year: s
     if (!normalized) notFound();
 
     const key = `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    
+    const found = holidays[key];         
+    const holidayName = found ? found.name : AUTO_HOLIDAYS[(date.getDate() + date.getMonth() + date.getFullYear()) % AUTO_HOLIDAYS.length];
+    const prev = shiftDay(date, -1);
+    const next = shiftDay(date, 1);
    
-    return <div>скоро тут будет праздник</div>
+    return (
+        <article className={`mx-auto mt-10 w-full max-w-xl rounded-2xl border border-neutral-200 bg-white p-8 text-center shadow-lg shadow-neutral-200/70 ${podkova.className}`}>
+            <p className="text-sm font-semibold uppercase tracking-widest text-neutral-500">Праздники</p>
+            <h1 className="mt-1 text-4xl font-bold text-neutral-800 sm:text-5xl">
+                {date.getDate()} {MONTHS[date.getMonth()].genitive} {date.getFullYear()}
+            </h1>
+            <div className="mt-6 rounded-xl bg-[#39ac31]/10 px-4 py-6">
+                <p className="text-2xl font-semibold text-[#2f8f29]">{holidayName}</p>
+            </div>
+            <nav className="mt-8 flex items-center justify-between flex-row gap-3">
+                <Link href={holidayHref(prev)} className="rounded-full bg-[#39ac31] px-5 py-2.5 text-white transition-colors hover:bg-[#2f8f29]">
+                    ← {prev.getDate()} {MONTHS[prev.getMonth()].genitive}
+                </Link>
+                <Link href="/" className=" rounded-full  px-5 py-2.5  text-white transition-colors bg-[#39ac31] hover:bg-[#2f8f29]"> На главную </Link>
+                <Link href={holidayHref(next)} className="rounded-full bg-[#39ac31] px-5 py-2.5 text-white transition-colors hover:bg-[#2f8f29]">
+                    {next.getDate()} {MONTHS[next.getMonth()].genitive} →
+                </Link>
+            </nav>
+        </article>
+    );
 }

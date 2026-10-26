@@ -44,6 +44,34 @@ export function normalizeDate(date: Date): NormalizedDate | null {
   return { year, month, day };
 }
 
+// Парсит сегмент дня из URL: только 1-2 цифры ("1", "29"); "1e1", "1.0", " 1" → null
+export function parseDaySegment(decoded: string): number | null {
+  if (!/^\d{1,2}$/.test(decoded)) return null;
+  return Number(decoded);
+}
+
+// Парсит сегмент месяца: 1-2 цифры ("1", "01") → индекс 0-11; иначе месяц ищется по genitive
+export function monthIndexFromSegment(decoded: string): number | null {
+  if (/^\d{1,2}$/.test(decoded)) {
+    const num = Number(decoded);
+    return num >= 1 && num <= 12 ? num - 1 : null;
+  }
+  const index = MONTHS.findIndex((m) => m.genitive === decoded);
+  return index === -1 ? null : index;
+}
+
+// Парсит сегмент года: 4 цифры → как есть (в рамках 1900-2100); 2 цифры → всегда 2000+yy ("26" → 2026, "99" → 2099); остальное ("202", "0", "02026") → null
+export function expandYearSegment(decoded: string): number | null {
+  if (/^\d{4}$/.test(decoded)) {
+    const num = Number(decoded);
+    return num >= 1900 && num <= 2100 ? num : null;
+  }
+  if (/^\d{2}$/.test(decoded)) {
+    return 2000 + Number(decoded);
+  }
+  return null;
+}
+
 export function shiftDay(date: Date, days: number): Date {
   const year = date.getFullYear();
   const month = date.getMonth();

@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
-import { MONTHS } from "../../lib/dates";
+import { MONTHS } from "../../utils/dates";
 
 function subscribe(callback: () => void) {
   window.addEventListener("focus", callback);

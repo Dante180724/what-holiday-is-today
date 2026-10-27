@@ -1,8 +1,8 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parseRouteDate } from "../../../../lib/dates";
-import { getHolidayKey, getHolidayName, getFullHolidayDate } from "../../../../lib/holidays";
+import { parseRouteDate } from "../../../../utils/dates";
+import { getHolidayKey, getHolidayName, getFullHolidayDate } from "../../../../utils/holidays";
 
 export const alt = "Какой сегодня праздник?";
 export const size = { width: 1200, height: 630 };
@@ -12,7 +12,7 @@ const podkovaBold = await readFile(join(process.cwd(), "assets/Podkova-Bold.ttf"
 
 export default async function Image({ params }: { params: Promise<{ day: string, month: string, year: string }> }) {
     const { day, month, year } = await params;
-    const parsed = parseRouteDate(day, month, year);
+    const parsed = parseRouteDate({ day, month, year });
     if (!parsed) {
         return new Response(null, { status: 404 });
     }

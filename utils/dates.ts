@@ -2,6 +2,23 @@
 
 export type NormalizedDate = { day: number, month: string, year: number };
 
+interface DateParts {
+  day: number;
+  monthIndex: number;
+  year: number;
+}
+
+interface DateShift {
+  date: Date;
+  days: number;
+}
+
+interface RouteDateSegments {
+  day: string;
+  month: string;
+  year: string;
+}
+
 export const MONTHS = [
   { name: 'январь', genitive: 'января' },
   { name: 'февраль', genitive: 'февраля' },
@@ -17,7 +34,7 @@ export const MONTHS = [
   { name: 'декабрь', genitive: 'декабря' },
 ];
 
-export function isValidDay(day: number, monthIndex: number, year: number): boolean {
+export function isValidDay({ day, monthIndex, year }: DateParts): boolean {
   const monthDays = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
   // Проверка на високосный год
@@ -50,15 +67,17 @@ export function parseDaySegment(decoded: string): number | null {
   return Number(decoded);
 }
 
-// Парсит сегмент месяца: 1-2 цифры ("1", "01") → индекс 0-11; иначе месяц ищется по genitive
-// регистронезависимо ("Октября" тоже распознаётся); каноничность проверяется отдельно в parseRouteDate —
-// неканоничный регистр даёт canonical: false, и proxy.ts уводит настоящий 308 на канонический URL
+// Парсит сегмент месяца: 1-2 цифры ("1", "01") → индекс 0-11; иначе месяц ищется по genitive или name
+// регистронезависимо ("Октября" и "октябрь" тоже распознаются); каноничность проверяется отдельно в
+// parseRouteDate — канон строго родительный, именительный даёт canonical: false, и proxy.ts уводит
+// настоящий 308 на канонический URL
 export function monthIndexFromSegment(decoded: string): number | null {
   if (/^\d{1,2}$/.test(decoded)) {
     const num = Number(decoded);
     return num >= 1 && num <= 12 ? num - 1 : null;
   }
-  const index = MONTHS.findIndex((m) => m.genitive === decoded.toLowerCase());
+  const query = decoded.toLowerCase();
+  const index = MONTHS.findIndex((m) => m.genitive === query || m.name === query);
   return index === -1 ? null : index;
 }
 
@@ -74,7 +93,7 @@ export function expandYearSegment(decoded: string): number | null {
   return null;
 }
 
-export function shiftDay(date: Date, days: number): Date {
+export function shiftDay({ date, days }: DateShift): Date {
   const year = date.getFullYear();
   const month = date.getMonth();
   const day = date.getDate();
@@ -99,9 +118,11 @@ export function decodeSegment(value: string): string | null {
   }
 }
 
+
+
 // Пробует собрать дату из трёх строк URL (сегменты day/month/year): decode → числа → месяц по номеру или genitive → рамки валидации. Не собралось → null.
 // date — развёрнутая дата; canonical — URL уже в виде /29/октября/2026 (месяц словом, год 4 цифрами), неканоничные варианты редиректятся
-export function parseRouteDate(day: string, month: string, year: string): { date: Date; canonical: boolean } | null {
+export function parseRouteDate({ day, month, year }: RouteDateSegments): { date: Date; canonical: boolean } | null {
   const decodedDay = decodeSegment(day);
   const decodedMonth = decodeSegment(month);
   const decodedYear = decodeSegment(year);
@@ -111,7 +132,7 @@ export function parseRouteDate(day: string, month: string, year: string): { date
   const monthIndex = monthIndexFromSegment(decodedMonth);
   const yearNum = expandYearSegment(decodedYear);
   if (dayNum === null || monthIndex === null || yearNum === null) return null;
-  if (!isValidDay(dayNum, monthIndex, yearNum)) return null;
+  if (!isValidDay({ day: dayNum, monthIndex, year: yearNum })) return null;
 
   const canonical = decodedDay === String(dayNum) && decodedMonth === MONTHS[monthIndex].genitive && decodedYear === String(yearNum);
   return { date: new Date(yearNum, monthIndex, dayNum), canonical };

@@ -5,8 +5,8 @@ import Link from "next/link"
 import type {Metadata} from "next"
 import { Podkova } from "next/font/google"
 import { notFound } from "next/navigation";
-import { shiftDay, parseRouteDate, holidayHref } from "../../../../lib/dates";
-import { getHolidayName, getFullHolidayDate } from "../../../../lib/holidays";
+import { shiftDay, parseRouteDate, holidayHref } from "../../../../utils/dates";
+import { getHolidayName, getFullHolidayDate } from "../../../../utils/holidays";
 
 export const instant = false
 
@@ -16,9 +16,9 @@ const podkova = Podkova({
 
 export async function generateMetadata({ params }: PageProps<'/[day]/[month]/[year]'>): Promise<Metadata> {
     const { day, month, year } = await params; // распаковываем промис, чтобы получить day/month/year
-    const parsed = parseRouteDate(day, month, year);
+    const parsed = parseRouteDate({ day, month, year });
         if (!parsed){ 
-            return { title: "Какой сегодня праздник?}", description: "Похоже, такой даты не существует. Узнайте, какой праздник отмечается сегодня!" }
+            return { title: "Какой сегодня праздник?", description: "Похоже, такой даты не существует. Узнайте, какой праздник отмечается сегодня!" }
         }
         const date = parsed.date;
         return{
@@ -30,15 +30,15 @@ export async function generateMetadata({ params }: PageProps<'/[day]/[month]/[ye
     
 }   
 
-// Про redirect: честный HTTP-редирект на каноничный URL живёт в корневом proxy.ts — он выполняется
-// до рендера и умеет NextResponse.redirect (настоящий 308 с Location). Здесь, внутри рендера,
-// redirect()/notFound() остаются «мягкими» по той же причине: shell отдаётся до их вызова
-// (x-nextjs-postponed), поэтому notFound() тут даёт 200 + noindex, а не HTTP 404 — это осознанный выбор.
+// Про redirect и 404: честные HTTP-ответы — в корневом proxy.ts, он выполняется до рендера и умеет
+// NextResponse.redirect (настоящий 308 с Location) и rewrite на встроенный /_not-found (настоящий 404).
+// notFound() здесь — запасной слой на случай, если proxy не выполнится: с cacheComponents shell
+// отдаётся до его вызова (x-nextjs-postponed), поэтому он даёт мягкий 404 (200 + noindex), а не HTTP 404.
 export default async function HolidayPage({params}:PageProps<'/[day]/[month]/[year]'>){
     
     const { day, month, year } = await params;
    
-    const parsed = parseRouteDate(day, month, year);
+    const parsed = parseRouteDate({ day, month, year });
     if (!parsed) notFound();
     return (
         <main className="flex flex-1 flex-col items-center justify-center px-4 pt-10 pb-16">
@@ -50,8 +50,8 @@ export default async function HolidayPage({params}:PageProps<'/[day]/[month]/[ye
 // Разбор и валидация URL уже сделаны в HolidayPage (canonical-check — в proxy.ts), вид принимает готовую date.
 function HolidayView({ date }: { date: Date }) {
     
-    const prev = shiftDay(date, -1);
-    const next = shiftDay(date, 1);
+    const prev = shiftDay({ date, days: -1 });
+    const next = shiftDay({ date, days: 1 });
    
     return (
         <article className={`w-full max-w-xl rounded-2xl border border-neutral-200 bg-white p-8 text-center shadow-lg shadow-neutral-200/70 ${podkova.className}`}>

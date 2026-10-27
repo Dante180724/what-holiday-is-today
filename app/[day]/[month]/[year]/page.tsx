@@ -1,14 +1,15 @@
-//План на 26.10.2026: доделать OG картинки, задеплоить на Vercel (валидация дат закрыта)
+//План на 27.10.2026: OG картинки, Vercel
 
 
 import Link from "next/link"
 import type {Metadata} from "next"
 import { Podkova } from "next/font/google"
-import { notFound, redirect } from "next/navigation"; 
-import { MONTHS, isValidDay, normalizeDate, shiftDay, parseDaySegment, monthIndexFromSegment, expandYearSegment } from "../../../../lib/dates"; 
+import { notFound } from "next/navigation"; 
+import { MONTHS, shiftDay, parseRouteDate, holidayHref } from "../../../../lib/dates"; 
 import holidaysJson from "../../../../data/holidays.json"; 
 import { AUTO_HOLIDAYS } from "../../../../data/AutoHolidays";
 
+export const instant = false
 
 const holidays: Record<string, {name: string, egg?: boolean}> = holidaysJson
 
@@ -32,52 +33,21 @@ export async function generateMetadata({ params }: PageProps<'/[day]/[month]/[ye
     
 }   
 
-// Страница роута: каркас отдаёт сразу, распаковку params (runtime-данные) держит в слоте под Suspense
+// Про redirect: честный HTTP-редирект на каноничный URL живёт в корневом proxy.ts — он выполняется
+// до рендера и умеет NextResponse.redirect (настоящий 308 с Location). Здесь, внутри рендера,
+// redirect()/notFound() остаются «мягкими» по той же причине: shell отдаётся до их вызова
+// (x-nextjs-postponed), поэтому notFound() тут даёт 200 + noindex, а не HTTP 404 — это осознанный выбор.
 export default async function HolidayPage({params}:PageProps<'/[day]/[month]/[year]'>){
+    
     const { day, month, year } = await params;
    
     const parsed = parseRouteDate(day, month, year);
     if (!parsed) notFound();
-    if (!parsed.canonical) redirect(holidayHref(parsed.date));
     return (
         <main className="flex flex-1 flex-col items-center justify-center px-4 pt-10 pb-16">
-                    <HolidayView day={day} month={month} year={year} />
+            <HolidayView date={parsed.date} />
         </main>
     )
-}
-
-// Раскодирует percent-кодировку URL-сегмента (кириллицу месяца из браузера); битая последовательность → null
-function decodeSegment(value: string): string | null {
-    try {
-        return decodeURIComponent(value);
-    } catch {
-        return null;
-    }
-}
-
-// Пробует собрать дату из строк URL: decode → числа → месяц по номеру или genitive → рамки валидации. Не собралась → null.
-// date — развёрнутая дата; canonical — URL уже в виде /29/октября/2026/ (месяц словом, год 4 цифрами), неканоничные варианты редиректятся
-function parseRouteDate(day: string, month: string, year: string): { date: Date; canonical: boolean } | null {
-    const decodedDay = decodeSegment(day);
-    const decodedMonth = decodeSegment(month);
-    const decodedYear = decodeSegment(year);
-    if (decodedDay === null || decodedMonth === null || decodedYear === null) return null;
-
-    const dayNum = parseDaySegment(decodedDay);
-    const monthIndex = monthIndexFromSegment(decodedMonth);
-    const yearNum = expandYearSegment(decodedYear);
-    if (dayNum === null || monthIndex === null || yearNum === null) return null;
-    if (!isValidDay(dayNum, monthIndex, yearNum)) return null;
-
-    const canonical = decodedDay === String(dayNum) &&decodedMonth === MONTHS[monthIndex].genitive && decodedYear === String(yearNum);
-    return { date: new Date(yearNum, monthIndex, dayNum), canonical };
-}
-
-
-// Собирает href из даты для Link и redirect: месяц в родительном падеже и percent-кодирован —
-// заголовок Location принимает только ASCII; роут на входе декодирует сегмент обратно через decodeSegment
-function holidayHref(date: Date): string {
-    return `/${date.getDate()}/${encodeURIComponent(MONTHS[date.getMonth()].genitive)}/${date.getFullYear()}`;
 }
 
 function getHolidayName(date: Date): string {
@@ -90,17 +60,9 @@ function getFullHollidayDate(date: Date): string {
     return `${date.getDate()} ${MONTHS[date.getMonth()].genitive} ${date.getFullYear()}`;
 }
 
-// Рабочая лошадка рендера: невалидная дата → notFound (404); неканоничный URL (/1/1/2026, /29/октября/26) → redirect на каноничный; валидная → карточка + навигация вчера/завтра
-function HolidayView({ day, month, year }: { day: string; month: string; year: string }) {
-    const parsed = parseRouteDate(day, month, year);
-    if (!parsed) notFound();
-    if (!parsed.canonical) redirect(holidayHref(parsed.date));
-
-    const date = parsed.date;
-
-    const normalized = normalizeDate(date);
-    if (!normalized) notFound();
-
+// Разбор и валидация URL уже сделаны в HolidayPage (canonical-check — в proxy.ts), вид принимает готовую date.
+function HolidayView({ date }: { date: Date }) {
+    
     const prev = shiftDay(date, -1);
     const next = shiftDay(date, 1);
    

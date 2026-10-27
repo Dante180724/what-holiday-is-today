@@ -51,12 +51,14 @@ export function parseDaySegment(decoded: string): number | null {
 }
 
 // Парсит сегмент месяца: 1-2 цифры ("1", "01") → индекс 0-11; иначе месяц ищется по genitive
+// регистронезависимо ("Октября" тоже распознаётся); каноничность проверяется отдельно в parseRouteDate —
+// неканоничный регистр даёт canonical: false, и proxy.ts уводит настоящий 308 на канонический URL
 export function monthIndexFromSegment(decoded: string): number | null {
   if (/^\d{1,2}$/.test(decoded)) {
     const num = Number(decoded);
     return num >= 1 && num <= 12 ? num - 1 : null;
   }
-  const index = MONTHS.findIndex((m) => m.genitive === decoded);
+  const index = MONTHS.findIndex((m) => m.genitive === decoded.toLowerCase());
   return index === -1 ? null : index;
 }
 
@@ -86,4 +88,37 @@ export function shiftDay(date: Date, days: number): Date {
 
   
   return newDate;
+}
+
+// Раскодирует percent-кодировку URL-сегмента (кириллица месяца из браузера); битая последовательность → null
+export function decodeSegment(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}
+
+// Пробует собрать дату из трёх строк URL (сегменты day/month/year): decode → числа → месяц по номеру или genitive → рамки валидации. Не собралось → null.
+// date — развёрнутая дата; canonical — URL уже в виде /29/октября/2026 (месяц словом, год 4 цифрами), неканоничные варианты редиректятся
+export function parseRouteDate(day: string, month: string, year: string): { date: Date; canonical: boolean } | null {
+  const decodedDay = decodeSegment(day);
+  const decodedMonth = decodeSegment(month);
+  const decodedYear = decodeSegment(year);
+  if (decodedDay === null || decodedMonth === null || decodedYear === null) return null;
+
+  const dayNum = parseDaySegment(decodedDay);
+  const monthIndex = monthIndexFromSegment(decodedMonth);
+  const yearNum = expandYearSegment(decodedYear);
+  if (dayNum === null || monthIndex === null || yearNum === null) return null;
+  if (!isValidDay(dayNum, monthIndex, yearNum)) return null;
+
+  const canonical = decodedDay === String(dayNum) && decodedMonth === MONTHS[monthIndex].genitive && decodedYear === String(yearNum);
+  return { date: new Date(yearNum, monthIndex, dayNum), canonical };
+}
+
+// Собирает href из даты для Link и redirect: месяц в родительном падеже и percent-кодирован —
+// заголовок Location принимает только ASCII; роут на входе декодирует сегмент обратно через decodeSegment
+export function holidayHref(date: Date): string {
+  return `/${date.getDate()}/${encodeURIComponent(MONTHS[date.getMonth()].genitive)}/${date.getFullYear()}`;
 }

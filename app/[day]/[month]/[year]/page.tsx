@@ -4,14 +4,11 @@
 import Link from "next/link"
 import type {Metadata} from "next"
 import { Podkova } from "next/font/google"
-import { notFound } from "next/navigation"; 
-import { MONTHS, shiftDay, parseRouteDate, holidayHref } from "../../../../lib/dates"; 
-import holidaysJson from "../../../../data/holidays.json"; 
-import { AUTO_HOLIDAYS } from "../../../../data/AutoHolidays";
+import { notFound } from "next/navigation";
+import { shiftDay, parseRouteDate, holidayHref } from "../../../../lib/dates";
+import { getHolidayName, getFullHolidayDate } from "../../../../lib/holidays";
 
 export const instant = false
-
-const holidays: Record<string, {name: string, egg?: boolean}> = holidaysJson
 
 const podkova = Podkova({
     subsets: ["cyrillic", "latin"],
@@ -26,8 +23,8 @@ export async function generateMetadata({ params }: PageProps<'/[day]/[month]/[ye
         const date = parsed.date;
         return{
             
-                title: `${getHolidayName(date)} — ${getFullHollidayDate(date)}`,
-                description: `Праздник на ${getFullHollidayDate(date)} — ${getHolidayName(date)}. Узнайте, какой праздник отмечается в этот день!`
+                title: `${getHolidayName(date)} — ${getFullHolidayDate(date)}`,
+                description: `Праздник на ${getFullHolidayDate(date)} — ${getHolidayName(date)}. Узнайте, какой праздник отмечается в этот день!`
             
         }
     
@@ -50,16 +47,6 @@ export default async function HolidayPage({params}:PageProps<'/[day]/[month]/[ye
     )
 }
 
-function getHolidayName(date: Date): string {
-    const key = `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    const found = holidays[key];         
-    return( found ? found.name : AUTO_HOLIDAYS[(date.getDate() + date.getMonth() + date.getFullYear()) % AUTO_HOLIDAYS.length]) 
-}
-
-function getFullHollidayDate(date: Date): string {
-    return `${date.getDate()} ${MONTHS[date.getMonth()].genitive} ${date.getFullYear()}`;
-}
-
 // Разбор и валидация URL уже сделаны в HolidayPage (canonical-check — в proxy.ts), вид принимает готовую date.
 function HolidayView({ date }: { date: Date }) {
     
@@ -70,18 +57,18 @@ function HolidayView({ date }: { date: Date }) {
         <article className={`w-full max-w-xl rounded-2xl border border-neutral-200 bg-white p-8 text-center shadow-lg shadow-neutral-200/70 ${podkova.className}`}>
             <p className="text-sm font-semibold uppercase tracking-widest text-neutral-500">Праздники</p>
             <h1 className="mt-1 text-4xl font-bold text-neutral-800 sm:text-5xl">
-                {getFullHollidayDate(date)}
+                {getFullHolidayDate(date)}
             </h1>
             <div className="mt-6 rounded-xl bg-[#39ac31]/10 px-4 py-6">
                 <p className="text-2xl font-semibold text-[#2f8f29]">{getHolidayName(date)}</p>
             </div>
             <nav className="mt-8 flex items-center justify-between flex-row gap-3">
                 <Link href={holidayHref(prev)} className="rounded-full bg-[#39ac31] px-5 py-2.5 text-white transition-colors hover:bg-[#2f8f29]">
-                    ← {getFullHollidayDate(prev)}
+                    ← {getFullHolidayDate(prev)}
                 </Link>
                 <Link href="/" className=" rounded-full  px-5 py-2.5  text-white transition-colors bg-[#39ac31] hover:bg-[#2f8f29]"> На главную </Link>
                 <Link href={holidayHref(next)} className="rounded-full bg-[#39ac31] px-5 py-2.5 text-white transition-colors hover:bg-[#2f8f29]">
-                    {getFullHollidayDate(next)} →
+                    {getFullHolidayDate(next)} →
                 </Link>
             </nav>
         </article>

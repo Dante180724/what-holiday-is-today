@@ -8,6 +8,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Правила
+
+Обязательные правила работы с кодом — в `rules.md`: структура проекта, стек, безопасность, масштабируемость, отсутствие мёртвого кода, lint, тесты, актуальность документации. Соблюдать наравне с этим файлом.
+
 ## Проект
 
 Учебный сайт «какой сегодня праздник»: Next.js 16.4 (App Router), TypeScript strict, Tailwind v4. UI, данные и URL — на русском.

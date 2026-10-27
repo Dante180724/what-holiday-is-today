@@ -20,15 +20,18 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - тесты: смоук-скрипты через `node -e` + `import(pathToFileURL('lib/dates.ts'))` — локальный Node 26 исполняет `.ts` напрямую, без сборки
 - Порядок проверки правок: lint → tsc → смоук (если тронута логика дат)
 
-## Известный baseline tsc (на 24.10.2026)
+## Известный baseline tsc
 
-`npx tsc --noEmit` падает (exit 2) двумя ошибками в `.next/dev/types/validator.ts`: пустой `app/[day]/[month]/[year]/layout.tsx` («is not a module») и `__InvalidParamMatchingKeys`. Это сгенерированный Next валидатор — ошибки pre-existing, не приписывай их своим правкам. Рядом ещё одна пустая заготовка `not-found.tsx`. Чинится заполнением или удалением пустых файлов-конвенций роута.
+По состоянию на 27.10.2026 `npx tsc --noEmit` проходит чисто (ошибки пустых файлов-конвенций роута из 24.10 чинились заполнением `layout.tsx`/`not-found.tsx`).
 
 ## Архитектура и договорённости
 
 - Роут `app/[day]/[month]/[year]/` — страницы праздников по URL вида `/29/октября/2026/`: месяц в **родительном падеже**. `page.tsx` пока стаб.
 - Согласованный поток валидации в странице роута: строки из `params` → числа → `isValidDay(day, monthIndex, year)` → не прошло — `notFound()` → `new Date(year, monthIndex, day)` → `normalizeDate()`. `monthIndex` ищется по `genitive` в `MONTHS` (`lib/dates.ts`); `findIndex → -1` — тоже невалидный месяц.
-- `data/holidays.json` — справочник: ключ `"MM-DD"` **с ведущими нулями** (`"02-14"`), значение `{ name, egg? }`. При сборке ключа из чисел паддить оба (`padStart(2, '0')`). `egg: true` — пасхалки (`name: "secret"`), обрабатывать отдельно от обычных праздников.
+- `data/holidays.json` — справочник: ключ `"MM-DD"` **с ведущими нулями** (`"02-14"`), значение `{ name, egg? }`. При сборке ключа из чисел паддить оба (`padStart(2, '0')`). `egg: true` — пасхалки, которые скоро получат особую подачу; пока выводятся как обычные праздники (02-07 → «День Рождения Сенсея»).
+- Общее имя праздника и дум-строка живут в `lib/holidays.ts` (`getHolidayName`, `getFullHolidayDate`) — их используют и страница, и `generateMetadata`, и OG-картинка.
+- `app/[day]/[month]/[year]/opengraph-image.tsx` — динамическая OG-картинка 1200×630 через `next/og` (satori): только inline-стили + flexbox (Tailwind/`next/font` там недоступны), шрифт — сырой TTF `assets/Podkova-Bold.ttf`, читаемый на уровне модуля; невалидная дата → `Response` 404.
+- Фон OG-картинки по конвенции: файл `assets/holidays/MM-DD.png` (ключ собирается `getHolidayKey` из `lib/holidays.ts`, ведущие нуля обязательны). Файл есть → он фон (absolute `<img>` + тёмный оверлей, светлые тексты); файла нет → белый лейаут. Чтение — request-time внутри `Image()` (зависит от params), не на уровне модуля. JSON-правки не нужны; пока формат строго `.png` (satori декодирует png/jpeg/gif/webp/svg, но конвенцию держим одной), выход OG всегда png. В `02-07.png` сейчас заглушка — ждёт настоящую иллюстрацию.
 - `app/page.tsx` — пока дефолтный шаблон create-next-app (главную ещё не делали).
 
 ## Конвенции кода

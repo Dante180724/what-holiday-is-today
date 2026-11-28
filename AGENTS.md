@@ -21,7 +21,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - `npm run dev` / `build` / `start`; `npm run lint` / `npm run lint:fix` (ESLint 9, flat-конфиг `eslint.config.mjs`)
 - Скриптов `typecheck` и `test` в `package.json` нет:
   - типы: `npx tsc --noEmit`
-  - тесты: смоук-скрипты через `node -e` + `import(pathToFileURL('utils/dates.ts'))` — локальный Node 26 исполняет `.ts` напрямую, без сборки
+  - тесты: смоук-скрипты через `node -e` + `import(pathToFileURL('src/utils/dates.ts'))` — локальный Node 26 исполняет `.ts` напрямую, без сборки
 - Порядок проверки правок: lint → tsc → смоук (если тронута логика дат)
 
 ## Известный baseline tsc
@@ -30,18 +30,19 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Архитектура и договорённости
 
-- Роут `app/[day]/[month]/[year]/` — страницы праздников по URL вида `/29/октября/2026/`: месяц в **родительном падеже**. `page.tsx` пока стаб.
-- Валидация даты — два слоя. Основной: `proxy.ts` выполняется до рендера — `decodeSegment` → `parseRouteDate` (числа → месяц по номеру или `name`/`genitive` из `MONTHS` в `utils/dates.ts` → `isValidDay`); невалидное → rewrite на встроенный `/_not-found` (настоящий HTTP 404, URL в адресной строке сохраняется), неканоничное → 308 на каноничный URL через `holidayHref`. Запасной: `page.tsx` сам зовёт `parseRouteDate` и `notFound()` — с `cacheComponents` shell отдаётся до вызова, поэтому там мягкий 404 (200 + noindex).
-- `app/not-found.tsx` — единая кастомная 404-страница (гифка пещерного человека): её отдаёт и сам роутер для несопоставимых путей, и rewrite из `proxy.ts` для невалидных дат.
-- `data/holidays.json` — справочник: ключ `"MM-DD"` **с ведущими нулями** (`"02-14"`), значение `{ name, egg? }`. При сборке ключа из чисел паддить оба (`padStart(2, '0')`). `egg: true` — пасхалки, которые скоро получат особую подачу; пока выводятся как обычные праздники (02-07 → «День Рождения Сенсея»).
-- Общее имя праздника и дум-строка живут в `utils/holidays.ts` (`getHolidayName`, `getFullHolidayDate`) — их используют и страница, и `generateMetadata`, и OG-картинка.
-- `app/[day]/[month]/[year]/opengraph-image.tsx` — динамическая OG-картинка 1200×630 через `next/og` (satori): только inline-стили + flexbox (Tailwind/`next/font` там недоступны), шрифт — сырой TTF `assets/Podkova-Bold.ttf`, читаемый на уровне модуля; невалидная дата → `Response` 404.
-- Фон OG-картинки по конвенции: файл `assets/holidays/MM-DD.png` (ключ собирается `getHolidayKey` из `utils/holidays.ts`, ведущие нуля обязательны). Файл есть → он фон (absolute `<img>` + тёмный оверлей, светлые тексты); файла нет → белый лейаут. Чтение — request-time внутри `Image()` (зависит от params), не на уровне модуля. JSON-правки не нужны; пока формат строго `.png` (satori декодирует png/jpeg/gif/webp/svg, но конвенцию держим одной), выход OG всегда png. В `02-07.png` сейчас заглушка — ждёт настоящую иллюстрацию.
-- `app/page.tsx` — пока дефолтный шаблон create-next-app (главную ещё не делали).
+- Исходники лежат в `src/`: `src/app/`, `src/utils/`, `src/data/`, `src/assets/`, `src/proxy.ts`.
+- Роут `src/app/[day]/[month]/[year]/` — страницы праздников по URL вида `/29/октября/2026/`: месяц в **родительном падеже**. `page.tsx` пока стаб.
+- Валидация даты — два слоя. Основной: `src/proxy.ts` выполняется до рендера — `decodeSegment` → `parseRouteDate` (числа → месяц по номеру или `name`/`genitive` из `MONTHS` в `src/utils/dates.ts` → `isValidDay`); невалидное → rewrite на встроенный `/_not-found` (настоящий HTTP 404, URL в адресной строке сохраняется), неканоничное → 308 на каноничный URL через `holidayHref`. Запасной: `page.tsx` сам зовёт `parseRouteDate` и `notFound()` — с `cacheComponents` shell отдаётся до вызова, поэтому там мягкий 404 (200 + noindex).
+- `src/app/not-found.tsx` — единая кастомная 404-страница (гифка пещерного человека): её отдаёт и сам роутер для несопоставимых путей, и rewrite из `src/proxy.ts` для невалидных дат.
+- `src/data/holidays.json` — справочник: ключ `"MM-DD"` **с ведущими нулями** (`"02-14"`), значение `{ name, egg? }`. При сборке ключа из чисел паддить оба (`padStart(2, '0')`). `egg: true` — пасхалки, которые скоро получат особую подачу; пока выводятся как обычные праздники (02-07 → «День Рождения Сенсея»).
+- Общее имя праздника и дум-строка живут в `src/utils/holidays.ts` (`getHolidayName`, `getFullHolidayDate`) — их используют и страница, и `generateMetadata`, и OG-картинка.
+- `src/app/[day]/[month]/[year]/opengraph-image.tsx` — динамическая OG-картинка 1200×630 через `next/og` (satori): только inline-стили + flexbox (Tailwind/`next/font` там недоступны), шрифт — сырой TTF `src/assets/Podkova-Bold.ttf`, читаемый на уровне модуля; невалидная дата → `Response` 404.
+- Фон OG-картинки по конвенции: файл `src/assets/holidays/MM-DD.png` (ключ собирается `getHolidayKey` из `src/utils/holidays.ts`, ведущие нуля обязательны). Файл есть → он фон (absolute `<img>` + тёмный оверлей, светлые тексты); файла нет → белый лейаут. Чтение — request-time внутри `Image()` (зависит от params), не на уровне модуля. JSON-правки не нужны; пока формат строго `.png` (satori декодирует png/jpeg/gif/webp/svg, но конвенцию держим одной), выход OG всегда png. В `02-07.png` сейчас заглушка — ждёт настоящую иллюстрацию.
+- `src/app/page.tsx` — главная с карточкой сегодняшнего праздника и примером URL другой даты.
 
 ## Конвенции кода
 
-- `export default` — только файлы-конвенции `app/**` (`page`, `layout`, `not-found`, …); `async` — только при реальном `await` внутри. `utils/` — именованные синхронные экспорты: ни default, ни async.
+- `export default` — только файлы-конвенции `src/app/**` (`page`, `layout`, `not-found`, …); `async` — только при реальном `await` внутри. `src/utils/` — именованные синхронные экспорты: ни default, ни async.
 - Next 16: `params`/`searchParams` — Promise; в Server Components — `const { day, month, year } = await params`, в клиентских — `use(params)`.
 - `next.config.ts` включает `cacheComponents` и `partialPrefetching` — семантика кэша/пререндера отличается от Next ≤15; детали в `node_modules/next/dist/docs/01-app/`.
-- Tailwind v4 подключён не через PostCSS, а правилом `@tailwindcss/turbopack` в `next.config.ts`; конфигурация стилей — в `app/globals.css` (tailwind.config не искать).
+- Tailwind v4 подключён не через PostCSS, а правилом `@tailwindcss/turbopack` в `next.config.ts`; конфигурация стилей — в `src/app/globals.css` (tailwind.config не искать).

@@ -8,7 +8,7 @@ export const alt = "Какой сегодня праздник?";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const podkovaBold = await readFile(join(process.cwd(), "assets/Podkova-Bold.ttf"));
+const podkovaBold = await readFile(join(process.cwd(), "src/assets/Podkova-Bold.ttf"));
 
 export default async function Image({ params }: { params: Promise<{ day: string, month: string, year: string }> }) {
     const { day, month, year } = await params;
@@ -18,8 +18,8 @@ export default async function Image({ params }: { params: Promise<{ day: string,
     }
     const date = parsed.date;
 
-    // TODO: заглушка assets/holidays/02-07.png — заменить на настоящую иллюстрацию для Дня Рождения Сенсея
-    const bgBuffer = await readFile(join(process.cwd(), "assets/holidays", `${getHolidayKey(date)}.png`)).catch(() => null);
+    // TODO: заглушка src/assets/holidays/02-07.png — заменить на настоящую иллюстрацию для Дня Рождения Сенсея
+    const bgBuffer = await readFile(join(process.cwd(), "src/assets/holidays", `${getHolidayKey(date)}.png`)).catch(() => null);
 
     const hasBg = bgBuffer !== null;
     const palette = hasBg

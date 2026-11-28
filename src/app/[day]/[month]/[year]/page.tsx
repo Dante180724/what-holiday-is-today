@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: PageProps<'/[day]/[month]/[ye
     
 }   
 
-// Про redirect и 404: честные HTTP-ответы — в корневом proxy.ts, он выполняется до рендера и умеет
+// Про redirect и 404: честные HTTP-ответы — в src/proxy.ts, он выполняется до рендера и умеет
 // NextResponse.redirect (настоящий 308 с Location) и rewrite на встроенный /_not-found (настоящий 404).
 // notFound() здесь — запасной слой на случай, если proxy не выполнится: с cacheComponents shell
 // отдаётся до его вызова (x-nextjs-postponed), поэтому он даёт мягкий 404 (200 + noindex), а не HTTP 404.
